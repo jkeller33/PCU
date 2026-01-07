@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PCU Lab Simulation</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin: 20px; }
+        .score { position: absolute; top: 10px; left: 10px; font-size: 24px; font-weight: bold; }
+        .conversion-container { 
+            margin: 50px; 
+            display: inline-flex; 
+            align-items: center; 
+            gap: 5px;
+        }
+        .table-2x2 {
+            display: grid;
+            grid-template-columns: 200px 20px 300px;
+            grid-template-rows: 60px 60px;
+        }
+        .col1-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .multiply-symbol {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .col2-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #333;
+            background: #e0e0e0;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 2px;
+        }
+        .col2-cell:hover {
+            background: #d0d0d0;
+        }
+        .answer-box {
+            border: none;
+            background: white;
+            padding: 15px;
+            min-width: 150px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .equals-sign {
+            font-size: 24px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .unit-strikethrough {
+            text-decoration: line-through;
+            color: red;
+        }
+        button { font-size: 18px; padding: 10px 20px; margin: 10px; }
+        .result { font-size: 36px; font-weight: bold; margin: 20px; }
+        .correct { color: green; }
+        .wrong { color: red; }
+    </style>
+</head>
+<body>
+    <h1>PCU Lab Simulation</h1>
+    
+    <div id="instructionText" style="font-size: 20px; font-weight: bold; margin: 20px; color: #333; text-align: center; width: 100%;"></div>
+    
+    <div class="score" id="score">Score: 0</div>
+    
+    <div id="setupPhase" style="margin: 20px;">
+        <div style="border: 2px solid #333; padding: 20px; margin: 10px; background: #f0f0f0;">
+            <strong>1 PCU = 5.0 grams</strong>
+        </div>
+        <div style="border: 2px solid #333; padding: 20px; margin: 10px; background: #f0f0f0;">
+            <label for="kernelInput" style="font-size: 18px; font-weight: bold;">How many kernels equals 1 PCU?</label><br>
+            <input type="number" id="kernelInput" style="font-size: 18px; padding: 10px; margin: 10px;" placeholder="Enter number">
+            <button onclick="setKernelCount()" style="font-size: 16px; padding: 10px;">Submit</button>
+        </div>
+    </div>
+    
+    <div id="modeSelection" style="margin: 20px; display:none;">
+        <button onclick="selectMode('PCUToMass')">PCU to Mass Conversion</button>
+        <button onclick="selectMode('KernelToPCU')">Kernel to PCU Conversion</button>
+        <button onclick="selectMode('advanced')">Double Conversion Problems</button>
+    </div>
+    
+    <div class="conversion-container" id="conversionContainer" style="display:none;">
+        <div class="table-2x2">
+            <div class="col1-cell" id="originalUnit1"></div>
+            <div class="multiply-symbol">×</div>
+            <div class="col2-cell" id="topConversion" onclick="flipConversion()" style="margin: 0px;"></div>
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="bottomConversion" onclick="flipConversion()" style="margin: 0px;"></div>
+        </div>
+        <div class="multiply-symbol" id="secondMultiply" style="display:none;">×</div>
+        <div class="table-2x2" id="secondConversion" style="display:none; margin-left: 0px;">
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="topConversion2" onclick="flipConversion2()" style="margin: 0px;"></div>
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="bottomConversion2" onclick="flipConversion2()" style="margin: 0px;"></div>
+        </div>
+        <div class="equals-sign">=</div>
+        <div class="answer-box" id="answerBox"></div>
+    </div>
+    
+    <button id="checkBtn" onclick="checkAnswer()" style="display:none;">Check Answer</button>
+    <button id="playAgainBtn" onclick="playAgain()" style="display:none;">Play Again</button>
+    
+    <div class="result" id="result"></div>
+    
+    <button id="nextBtn" onclick="nextQuestion()" style="display:none;">Next Question</button>
+    <button id="tryAgainBtn" onclick="nextQuestion()" style="display:none;">Try Again</button>
+
+    <script>
+        let kernelsPerPCU = 0;
+        let currentMode = '';
+        let currentKernels;
+        let currentPCU;
+        let currentMass;
+        let conversionDirection;
+        let isFlipped = false;
+        let isFlipped2 = false;
+        let score = 0;
+        let wrongCount = 0;
+        let pcuPosition;
+        let pcuPosition2;
+
+        function setKernelCount() {
+            const input = document.getElementById('kernelInput').value;
+            if (input && input > 0) {
+                kernelsPerPCU = parseInt(input);
+                document.getElementById('setupPhase').style.display = 'none';
+                document.getElementById('modeSelection').style.display = 'block';
+            }
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            document.getElementById('modeSelection').style.display = 'none';
+            document.getElementById('conversionContainer').style.display = 'inline-flex';
+            document.getElementById('checkBtn').style.display = 'inline-block';
+            
+            if (mode === 'advanced') {
+                document.getElementById('secondMultiply').style.display = 'block';
+                document.getElementById('secondConversion').style.display = 'grid';
+            } else {
+                document.getElementById('secondMultiply').style.display = 'none';
+                document.getElementById('secondConversion').style.display = 'none';
+            }
+            
+            startNewQuestion();
+        }
+
+        function getRandomKernels() {
+            return Math.floor(Math.random() * 9991) + 10; // 10 to 10,000
+        }
+
+        function getRandomPCU() {
+            return (Math.random() * 99.5 + 0.5).toFixed(2); // 0.5 to 100
+        }
+
+        function getRandomMass() {
+            return (Math.random() * 199 + 1).toFixed(1); // 1.0 to 200.0
+        }
+
+        function startNewQuestion() {
+            isFlipped = false;
+            isFlipped2 = false;
+            pcuPosition = Math.random() < 0.5 ? 'top' : 'bottom';
+            pcuPosition2 = Math.random() < 0.5 ? 'top' : 'bottom';
+            
+            if (currentMode === 'advanced') {
+                conversionDirection = Math.random() < 0.5 ? 'kernelsToMass' : 'massToKernels';
+                if (conversionDirection === 'kernelsToMass') {
+                    currentKernels = getRandomKernels();
+                } else {
+                    currentMass = getRandomMass();
+                }
+            } else if (currentMode === 'PCUToMass') {
+                currentPCU = getRandomPCU();
+            } else if (currentMode === 'KernelToPCU') {
+                currentKernels = getRandomKernels();
+            }
+            
+            updateDisplay();
+            document.getElementById('result').textContent = '';
+            document.getElementById('answerBox').textContent = '';
+            document.getElementById('nextBtn').style.display = 'none';
+            document.getElementById('tryAgainBtn').style.display = 'none';
+            document.getElementById('playAgainBtn').style.display = 'none';
+            clearStrikethrough();
+            wrongCount = 0;
+        }
+
+        function updateDisplay() {
+            let instructionText = '';
+            
+            if (currentMode === 'advanced') {
+                if (conversionDirection === 'kernelsToMass') {
+                    instructionText = 'Convert kernels to mass';
+                    document.getElementById('originalUnit1').textContent = `${currentKernels} kernels`;
+                    
+                    if (pcuPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1 PCU';
+                            document.getElementById('bottomConversion').textContent = `${kernelsPerPCU} kernels`;
+                        } else {
+                            document.getElementById('topConversion').textContent = `${kernelsPerPCU} kernels`;
+                            document.getElementById('bottomConversion').textContent = '1 PCU';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = `${kernelsPerPCU} kernels`;
+                            document.getElementById('bottomConversion').textContent = '1 PCU';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1 PCU';
+                            document.getElementById('bottomConversion').textContent = `${kernelsPerPCU} kernels`;
+                        }
+                    }
+                    
+                    if (pcuPosition2 === 'top') {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '5.0 g';
+                            document.getElementById('bottomConversion2').textContent = '1 PCU';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '1 PCU';
+                            document.getElementById('bottomConversion2').textContent = '5.0 g';
+                        }
+                    } else {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '1 PCU';
+                            document.getElementById('bottomConversion2').textContent = '5.0 g';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '5.0 g';
+                            document.getElementById('bottomConversion2').textContent = '1 PCU';
+                        }
+                    }
+                } else {
+                    instructionText = 'Convert mass to kernels';
+                    document.getElementById('originalUnit1').textContent = `${currentMass} g`;
+                    
+                    if (pcuPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1 PCU';
+                            document.getElementById('bottomConversion').textContent = '5.0 g';
+                        } else {
+                            document.getElementById('topConversion').textContent = '5.0 g';
+                            document.getElementById('bottomConversion').textContent = '1 PCU';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '5.0 g';
+                            document.getElementById('bottomConversion').textContent = '1 PCU';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1 PCU';
+                            document.getElementById('bottomConversion').textContent = '5.0 g';
+                        }
+                    }
+                    
+                    if (pcuPosition2 === 'top') {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = `${kernelsPerPCU} kernels`;
+                            document.getElementById('bottomConversion2').textContent = '1 PCU';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '1 PCU';
+                            document.getElementById('bottomConversion2').textContent = `${kernelsPerPCU} kernels`;
+                        }
+                    } else {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '1 PCU';
+                            document.getElementById('bottomConversion2').textContent = `${kernelsPerPCU} kernels`;
+                        } else {
+                            document.getElementById('topConversion2').textContent = `${kernelsPerPCU} kernels`;
+                            document.getElementById('bottomConversion2').textContent = '1 PCU';
+                        }
+                    }
+                }
+            } else if (currentMode === 'PCUToMass') {
+                instructionText = 'Convert PCU to mass';
+                document.getElementById('originalUnit1').textContent = `${currentPCU} PCU`;
+                
+                if (pcuPosition === 'top') {
+                    if (!isFlipped) {
+                        document.getElementById('topConversion').textContent = '5.0 g';
+                        document.getElementById('bottomConversion').textContent = '1 PCU';
+                    } else {
+                        document.getElementById('topConversion').textContent = '1 PCU';
+                        document.getElementById('bottomConversion').textContent = '5.0 g';
+                    }
+                } else {
+                    if (!isFlipped) {
+                        document.getElementById('topConversion').textContent = '1 PCU';
+                        document.getElementById('bottomConversion').textContent = '5.0 g';
+                    } else {
+                        document.getElementById('topConversion').textContent = '5.0 g';
+                        document.getElementById('bottomConversion').textContent = '1 PCU';
+                    }
+                }
+            } else if (currentMode === 'KernelToPCU') {
+                instructionText = 'Convert kernels to PCU';
+                document.getElementById('originalUnit1').textContent = `${currentKernels} kernels`;
+                
+                if (pcuPosition === 'top') {
+                    if (!isFlipped) {
+                        document.getElementById('topConversion').textContent = '1 PCU';
+                        document.getElementById('bottomConversion').textContent = `${kernelsPerPCU} kernels`;
+                    } else {
+                        document.getElementById('topConversion').textContent = `${kernelsPerPCU} kernels`;
+                        document.getElementById('bottomConversion').textContent = '1 PCU';
+                    }
+                } else {
+                    if (!isFlipped) {
+                        document.getElementById('topConversion').textContent = `${kernelsPerPCU} kernels`;
+                        document.getElementById('bottomConversion').textContent = '1 PCU';
+                    } else {
+                        document.getElementById('topConversion').textContent = '1 PCU';
+                        document.getElementById('bottomConversion').textContent = `${kernelsPerPCU} kernels`;
+                    }
+                }
+            }
+            
+            document.getElementById('instructionText').textContent = instructionText;
+        }
+
+        function flipConversion() {
+            isFlipped = !isFlipped;
+            updateDisplay();
+        }
+
+        function flipConversion2() {
+            isFlipped2 = !isFlipped2;
+            updateDisplay();
+        }
+
+        function clearStrikethrough() {
+            const originalCell = document.getElementById('originalUnit1');
+            const bottomCell = document.getElementById('bottomConversion');
+            const bottomCell2 = document.getElementById('bottomConversion2');
+            originalCell.innerHTML = originalCell.textContent;
+            bottomCell.innerHTML = bottomCell.textContent;
+            if (bottomCell2) bottomCell2.innerHTML = bottomCell2.textContent;
+        }
+
+        function checkAnswer() {
+            if (currentMode === 'advanced') {
+                const bottomText = document.getElementById('bottomConversion').textContent;
+                const bottomText2 = document.getElementById('bottomConversion2').textContent;
+                
+                let firstUnit, secondUnit;
+                if (conversionDirection === 'kernelsToMass') {
+                    firstUnit = bottomText.includes('kernels') ? 'kernels' : 'PCU';
+                    secondUnit = bottomText2.includes('PCU') ? 'PCU' : 'g';
+                } else {
+                    firstUnit = bottomText.includes('g') ? 'g' : 'PCU';
+                    secondUnit = bottomText2.includes('PCU') ? 'PCU' : 'kernels';
+                }
+                
+                if ((conversionDirection === 'kernelsToMass' && firstUnit === 'kernels' && secondUnit === 'PCU') ||
+                    (conversionDirection === 'massToKernels' && firstUnit === 'g' && secondUnit === 'PCU')) {
+                    
+                    const originalCell = document.getElementById('originalUnit1');
+                    const bottomCell = document.getElementById('bottomConversion');
+                    const bottomCell2 = document.getElementById('bottomConversion2');
+                    
+                    if (conversionDirection === 'kernelsToMass') {
+                        originalCell.innerHTML = originalCell.textContent.replace('kernels', '<span class="unit-strikethrough">kernels</span>');
+                        bottomCell.innerHTML = bottomCell.textContent.replace('kernels', '<span class="unit-strikethrough">kernels</span>');
+                    } else {
+                        originalCell.innerHTML = originalCell.textContent.replace('g', '<span class="unit-strikethrough">g</span>');
+                        bottomCell.innerHTML = bottomCell.textContent.replace('g', '<span class="unit-strikethrough">g</span>');
+                    }
+                    
+                    setTimeout(() => {
+                        bottomCell2.innerHTML = bottomCell2.textContent.replace('PCU', '<span class="unit-strikethrough">PCU</span>');
+                    }, 1000);
+                    
+                    let answer, resultUnit;
+                    if (conversionDirection === 'kernelsToMass') {
+                        const pcu = currentKernels / kernelsPerPCU;
+                        answer = (pcu * 5.0).toFixed(2);
+                        resultUnit = 'g';
+                    } else {
+                        const pcu = parseFloat(currentMass) / 5.0;
+                        answer = Math.round(pcu * kernelsPerPCU);
+                        resultUnit = 'kernels';
+                    }
+                    
+                    document.getElementById('answerBox').textContent = `${answer} ${resultUnit}`;
+                    document.getElementById('result').innerHTML = '<div class="correct">YOU ARE CORRECT</div>';
+                    
+                    score++;
+                    document.getElementById('score').textContent = `Score: ${score}`;
+                    
+                    if (score >= 5) {
+                        document.getElementById('result').innerHTML = '<div class="correct">🎉 Great job with PCU conversions! 🎉</div>';
+                        document.getElementById('playAgainBtn').style.display = 'inline-block';
+                        document.getElementById('nextBtn').style.display = 'none';
+                    } else {
+                        document.getElementById('nextBtn').style.display = 'inline-block';
+                    }
+                } else {
+                    wrongCount++;
+                    handleWrongAnswer();
+                }
+            } else {
+                const bottomText = document.getElementById('bottomConversion').textContent;
+                let bottomUnit;
+                if (currentMode === 'PCUToMass') {
+                    bottomUnit = bottomText.includes('PCU') ? 'PCU' : 'g';
+                } else if (currentMode === 'KernelToPCU') {
+                    bottomUnit = bottomText.includes('kernels') ? 'kernels' : 'PCU';
+                }
+                
+                let correctUnit = '';
+                if (currentMode === 'PCUToMass') correctUnit = 'PCU';
+                else if (currentMode === 'KernelToPCU') correctUnit = 'kernels';
+                
+                if (bottomUnit === correctUnit) {
+                    const originalCell = document.getElementById('originalUnit1');
+                    const bottomCell = document.getElementById('bottomConversion');
+                    
+                    originalCell.innerHTML = originalCell.textContent.replace(correctUnit, `<span class="unit-strikethrough">${correctUnit}</span>`);
+                    bottomCell.innerHTML = bottomCell.textContent.replace(correctUnit, `<span class="unit-strikethrough">${correctUnit}</span>`);
+                    
+                    let answer, resultUnit;
+                    
+                    if (currentMode === 'PCUToMass') {
+                        answer = (parseFloat(currentPCU) * 5.0).toFixed(2);
+                        resultUnit = 'g';
+                    } else if (currentMode === 'KernelToPCU') {
+                        answer = (currentKernels / kernelsPerPCU).toFixed(2);
+                        resultUnit = 'PCU';
+                    }
+                    
+                    document.getElementById('answerBox').textContent = `${answer} ${resultUnit}`;
+                    document.getElementById('result').innerHTML = '<div class="correct">YOU ARE CORRECT</div>';
+                    
+                    score++;
+                    document.getElementById('score').textContent = `Score: ${score}`;
+                    
+                    if (score >= 5) {
+                        document.getElementById('result').innerHTML = '<div class="correct">🎉 Great job with PCU conversions! 🎉</div>';
+                        document.getElementById('playAgainBtn').style.display = 'inline-block';
+                        document.getElementById('nextBtn').style.display = 'none';
+                    } else {
+                        document.getElementById('nextBtn').style.display = 'inline-block';
+                    }
+                } else {
+                    wrongCount++;
+                    handleWrongAnswer();
+                }
+            }
+        }
+
+        function handleWrongAnswer() {
+            document.getElementById('result').innerHTML = '<div class="wrong">The units must cancel by having numerator and denominator of the same unit. TRY AGAIN!!!</div>';
+            document.getElementById('tryAgainBtn').style.display = 'inline-block';
+        }
+
+        function playAgain() {
+            score = 0;
+            document.getElementById('score').textContent = 'Score: 0';
+            document.getElementById('setupPhase').style.display = 'block';
+            document.getElementById('modeSelection').style.display = 'none';
+            document.getElementById('conversionContainer').style.display = 'none';
+            document.getElementById('checkBtn').style.display = 'none';
+            document.getElementById('playAgainBtn').style.display = 'none';
+            document.getElementById('result').textContent = '';
+            document.getElementById('kernelInput').value = '';
+            kernelsPerPCU = 0;
+        }
+
+        function nextQuestion() {
+            startNewQuestion();
+        }
+    </script>
+</body>
+</html>
